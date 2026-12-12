@@ -1,7 +1,7 @@
 /* File: task-ui.css */
 
 /*
- * UI build: v4.18.0
+ * UI build: v4.19.0
  *
  * Application-specific styles.
  * This license accompanies the separately distributed,
@@ -34,7 +34,7 @@
 
 :root {
   color-scheme: light;
-  --task-ui-version: v4.18.0;
+  --task-ui-version: v4.19.0;
   --accent: #2563eb;
   --accent-dark: #1d4ed8;
   --accent-soft: #edf4ff;
@@ -321,12 +321,49 @@ body.sheet-open {
   overflow-y: auto;
 }
 
+.task-app .nav-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 27px;
+}
+
+.task-app .nav-foot {
+  display: grid;
+  gap: 7px;
+  margin-top: auto;
+  padding-top: 16px;
+}
+
+/* 左のバーの開閉ボタン：記号を、メニューの絵と同じ大きさ（20px）の絵に替える（共通部品の見た目は変えない） */
+.task-app .app-nav .sp-toggle {
+  --sp-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='16' height='16' rx='2'/%3E%3Cpath d='M9 4v16M15 10l-2 2 2 2'/%3E%3C/svg%3E");
+  flex: none;
+  color: #526176;
+}
+
+.task-app .app-nav .sp-toggle[aria-expanded="false"] {
+  --sp-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='4' width='16' height='16' rx='2'/%3E%3Cpath d='M9 4v16M14 10l2 2-2 2'/%3E%3C/svg%3E");
+}
+
+.task-app .app-nav .sp-toggle::before,
+.task-app .app-nav .sp-toggle[aria-expanded="false"]::before {
+  content: '';
+  width: 20px;
+  height: 20px;
+  background: currentColor;
+  -webkit-mask: var(--sp-icon) center / contain no-repeat;
+  mask: var(--sp-icon) center / contain no-repeat;
+}
+
 .task-app .nav-brand {
   display: flex;
   align-items: center;
   gap: 11px;
   min-height: 46px;
-  margin: 0 8px 27px;
+  min-width: 0;
+  margin: 0 0 0 8px;
   color: #23314b;
   font-size: 21px;
   font-weight: 700;
@@ -763,6 +800,28 @@ body.sheet-open {
   white-space: nowrap;
 }
 
+/* 期限は「期限 12/15」の1つの札にする */
+.task-app .task-date-item.date-due {
+  flex-direction: row;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: #edf1f5;
+}
+
+.task-app .date-due .date-label {
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.task-app .date-due .date-value {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .task-app .date-run .date-label {
   color: #2458b4;
   background: #eaf2ff;
@@ -802,9 +861,12 @@ body.sheet-open {
   line-height: 1.5;
 }
 
+.task-app .task-date-item.date-due.is-overdue {
+  background: #fff0ed;
+}
+
 .task-app .date-due.is-overdue .date-label {
   color: #a2352b;
-  background: #fff0ed;
 }
 
 .task-app .date-due.is-overdue .date-value {
@@ -848,14 +910,10 @@ body.sheet-open {
 .task-app .plan-heading {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   flex-wrap: wrap;
   gap: 12px;
   margin-bottom: 18px;
-}
-
-.task-app .plan-heading h2 {
-  margin: 0;
 }
 
 .task-app .pool-open {
@@ -916,20 +974,6 @@ body.sheet-open {
   font-weight: 550;
   overflow-wrap: anywhere;
   line-height: 1.55;
-}
-
-.task-app .plan-edit {
-  flex: none;
-  min-height: 44px;
-  margin: -6px 0;
-  padding: 8px 10px;
-  border-color: #e0e7ef;
-  color: #53647b;
-  background: #f9fbfd;
-  box-shadow: none;
-  font-size: 13px;
-  font-weight: 550;
-  touch-action: manipulation;
 }
 
 /* ---------- 実行日なし ---------- */
@@ -1789,6 +1833,12 @@ body.sheet-open {
   }
 }
 
+@media (min-width: 1101px) {
+  .task-app .plan-heading {
+    display: none;
+  }
+}
+
 @media (max-width: 1100px) {
   .task-app .plan-board {
     display: block;
@@ -1814,6 +1864,11 @@ body.sheet-open {
     padding-left: 10px;
   }
 
+  :root[data-panel-nav="collapsed"] .task-app .nav-top {
+    flex-direction: column;
+    gap: 8px;
+  }
+
   :root[data-panel-nav="collapsed"] .task-app .nav-brand {
     justify-content: center;
     margin-right: 0;
@@ -1829,16 +1884,6 @@ body.sheet-open {
     justify-content: center;
     padding-right: 0;
     padding-left: 0;
-  }
-
-  .task-app .app-nav .sp-toggle {
-    margin-top: auto;
-    align-self: flex-end;
-    color: #526176;
-  }
-
-  :root[data-panel-nav="collapsed"] .task-app .app-nav .sp-toggle {
-    align-self: center;
   }
 }
 
@@ -1917,7 +1962,8 @@ body.sheet-open {
     overflow: visible;
   }
 
-  .task-app .nav-brand {
+  .task-app .nav-top,
+  .task-app .nav-foot {
     display: none;
   }
 
@@ -2017,10 +2063,6 @@ body.sheet-open {
   .task-app .plan-heading {
     gap: 9px;
     margin-bottom: 14px;
-  }
-
-  .task-app .plan-heading h2 {
-    margin: 0;
   }
 
   .task-app .pool-open {
@@ -2314,11 +2356,30 @@ body.sheet-open {
   overflow-wrap: anywhere;
 }
 
-.task-app .run-actions {
+/* 今日のタスクなどの行の中の、実行中の札と進捗欄 */
+.task-app .run-block {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
   gap: 6px;
   margin-top: 6px;
+}
+
+.task-app .run-block .run-progress {
+  flex: 1 1 100%;
+  margin: 2px 0;
+}
+
+.task-app .run-badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border: 1px solid #7da5f6;
+  border-radius: 999px;
+  color: #1d4ed8;
+  background: #eef4ff;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.5;
 }
 
 /* ---------- カレンダーへ実行日を振る（PC幅：左にタスク・右にカレンダー） ---------- */
@@ -2401,26 +2462,28 @@ body.sheet-open {
   }
 }
 
-/* 今日の順番・実行中の行（並べ替えの部品 order-list.js の中身） */
-.task-app .plan-row,
-.task-app .run-row {
+/* 今日のタスクの行（並べ替えの部品 order-list.js の中身） */
+.task-app .plan-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
 
-.task-app .plan-row .ttl,
-.task-app .run-row .card-main {
+.task-app .plan-row .ttl {
   flex: 1 1 14em;
   min-width: 0;
 }
 
-.task-app .run-row {
-  align-items: flex-start;
-}
-
-.task-app .run-wait:disabled {
-  opacity: 1;
-  color: var(--secondary);
+/* 行の操作：同じ大きさのアイコンボタン */
+.task-app .btn.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  touch-action: manipulation;
 }

@@ -6,7 +6,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1a73e8">
-  <title>今日の順番</title>
+  <title>今日のタスク</title>
   <link rel="icon" type="image/png" sizes="32x32" href="./icon-check-32.png">
   <style>
     :root {
@@ -124,7 +124,7 @@
 </head>
 <body>
   <header>
-    <h1>今日の順番</h1>
+    <h1>今日のタスク</h1>
     <span id="date-label" class="sub"></span>
   </header>
 
@@ -147,8 +147,8 @@
     <a href="./index.html" target="_blank" rel="noopener">一覧を開く</a>
   </footer>
 
-  <script src="./task-core.js?v=4.18.0"></script>
-  <script src="./order-list.js?v=4.18.0"></script>
+  <script src="./task-core.js?v=4.19.0"></script>
+  <script src="./order-list.js?v=4.19.0"></script>
   <script>
     (function () {
       'use strict';
@@ -203,7 +203,7 @@
           features().dayOrder === TaskCore.DAY_ORDER_PROTOCOL;
       }
 
-      // 今日のタスク（保存待ちの追加分は除く）を、今日の順番で返す
+      // 今日のタスク（保存待ちの追加分は除く）を返す
       function todayTasks() {
         return client.effectiveTasks().filter(function (task) {
           return task.date === today && !task.localOnly;
@@ -237,7 +237,7 @@
           };
         }));
 
-        $('reload').disabled = reading || list.isDirty();
+        $('reload').disabled = reading;
 
         const jobs = client.state.jobs.length;
         $('pending').textContent = jobs ? '送信待ち ' + jobs + '件' : '';
@@ -256,7 +256,8 @@
         $('status').hidden = !status;
       }
 
-      async function save(ids) {
+      // 動かした時点で順番を待ち行列へ入れる。before があれば、元の並びを戻す操作として積む
+      async function save(ids, before) {
         if (!supported() || !client.state.snapshot) {
           throw new Error('保存先の更新が必要です。');
         }
@@ -277,11 +278,55 @@
 
         try {
           await client.enqueue(payload, today + ' の順番', context);
-          notify('順番を送信待ちに入れました。');
           client.pump(true);
         } catch (error) {
           notify('順番を端末に保存できませんでした', true, String(error.message || error));
           throw error;
+        }
+
+        if (before) {
+          const entry = TaskCore.undoEntryFor({
+            type: 'order',
+            date: today,
+            before: before
+          });
+
+          undoStack.push(entry);
+
+          toast.show(entry.doneText, {
+            action: {
+              label: '元に戻す',
+              run: undoLatest
+            }
+          });
+        }
+      }
+
+      // 直前の並べ替えを1つ戻す（この窓で戻せるのは並べ替えだけ）
+      async function undoLatest() {
+        const entry = undoStack.pop();
+
+        if (!entry) {
+          return;
+        }
+
+        toast.hide();
+
+        try {
+          const current = todayTasks().map(function (task) {
+            return task.taskId;
+          });
+
+          const step = entry.steps[0];
+
+          const ids = TaskCore.restoreDayIds(step.ids, current, '').filter(function (id) {
+            return current.indexOf(id) >= 0;
+          });
+
+          await save(ids);
+          toast.show('戻しました：' + entry.label, { ms: 3500 });
+        } catch (error) {
+          // 保存できなかった理由は save が知らせている
         }
       }
 
@@ -323,7 +368,7 @@
         }, window.location.origin);
       }
 
-      async function escapeClose(event) {
+      function escapeClose(event) {
         if (
           event.key !== 'Escape' ||
           event.isComposing ||
@@ -337,19 +382,6 @@
         }
 
         event.preventDefault();
-
-        if (list.isDirty()) {
-          const answer = await list.confirmLeave({
-            save: '保存して閉じる',
-            discard: '捨てて閉じる',
-            stay: '続ける'
-          });
-
-          if (answer === 'stay') {
-            return;
-          }
-        }
-
         closeWindow();
       }
 
@@ -362,7 +394,11 @@
 
       list = OrderList.create({
         renderRow: renderRow,
-        onSave: save,
+        onOrder: function (ids, before) {
+          save(ids, before).catch(function () {
+            render();
+          });
+        },
         canEdit: function () {
           return client.ready && supported();
         },
@@ -371,11 +407,23 @@
 
       list.mount($('list'));
 
+      const undoStack = new TaskCore.UndoStack();
+      const toast = TaskCore.createToast();
+
       $('reload').onclick = function () {
         load(true);
       };
 
       document.addEventListener('keydown', function (event) {
+        if (TaskCore.undoKey(event)) {
+          if (undoStack.size()) {
+            event.preventDefault();
+            undoLatest();
+          }
+
+          return;
+        }
+
         if (event.key === 'Escape') {
           escapeClose(event);
           return;
@@ -389,7 +437,7 @@
         if (!document.hidden && client.ready) {
           const now = japanDate();
 
-          if (now !== today && !list.isDirty()) {
+          if (now !== today) {
             today = now;
           }
 
@@ -405,7 +453,7 @@
       window.addEventListener('focus', refreshOnReturn);
 
       window.addEventListener('beforeunload', function (event) {
-        if (list.isDirty()) {
+        if (client.state.jobs.length > 0) {
           event.preventDefault();
           event.returnValue = '';
         }
