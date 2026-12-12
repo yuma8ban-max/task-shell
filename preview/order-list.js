@@ -1,7 +1,7 @@
-/* File: order-list.js — 並べ替えの部品（実行中・今日の順番・今日の画面の3つで共有）
+/* File: order-list.js — 並べ替えの部品（今日のタスク・今日の画面の2つで共有）
  *
- * 並びは下書きで持ち、「保存」で onSave(ids) を呼ぶ。操作：ドラッグ・「上へ／下へ」・キー
- * （↓/J・↑/K で選ぶ、Alt+↑/↓ で動かす、Enter で保存）。group が同じ行の間だけ動かせる。
+ * 動かした時点で options.onOrder(ids, before) を呼ぶ（下書き・保存ボタンは持たない）。
+ * 操作：ドラッグ・↑/↓ボタン・キー（↓/J・↑/K で選ぶ、Alt+↑/↓ で動かす）。group が同じ行の間だけ動かせる。
  */
 (function () {
   'use strict';
@@ -18,14 +18,10 @@
     '.ol-body{flex:1;min-width:0;overflow-wrap:anywhere}',
     '.ol-time{flex:none;color:#46576a;font-size:14px}',
     '.ol-move{flex:none;display:flex;gap:4px}',
-    '.ol-move button,.ol-actions button,.ol-ask button{min-height:36px;padding:0 12px;border:1px solid #c5cfdb;border-radius:8px;background:#fff;color:#202833;font:inherit;font-size:14px;cursor:pointer}',
-    '.ol-move button:disabled,.ol-actions button:disabled{opacity:.45;cursor:default}',
-    '.ol-actions{display:flex;gap:8px;margin:10px 0}',
-    '.ol-actions .ol-save,.ol-ask .ol-primary{border-color:#1a73e8;background:#1a73e8;color:#fff}',
+    '.ol-move button{display:inline-flex;align-items:center;justify-content:center;width:36px;min-height:36px;padding:0;border:1px solid #c5cfdb;border-radius:8px;background:#fff;color:#202833;font:inherit;font-size:14px;cursor:pointer}',
+    '.ol-icon{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}',
+    '.ol-move button:disabled{opacity:.45;cursor:default}',
     '.ol-empty{margin:10px 0;color:#46576a;font-size:16px}',
-    '.ol-ask{width:min(92vw,420px);padding:18px;border:1px solid #c5cfdb;border-radius:12px;color:#202833}',
-    '.ol-ask h2{margin:0 0 14px;font-size:16px}',
-    '.ol-ask .ol-choices{display:flex;flex-wrap:wrap;gap:8px}',
     '.ol-live{position:absolute;left:-9999px}'
   ].join('\n');
 
@@ -54,6 +50,27 @@
     return node;
   }
 
+  // 上へ・下へのボタン（矢印のアイコンだけ。名前は aria-label と title に持つ）
+  const ARROW_UP = { label: '上へ', path: 'M12 19V5M6 11l6-6 6 6' };
+  const ARROW_DOWN = { label: '下へ', path: 'M12 5v14M6 13l6 6 6-6' };
+
+  function arrowButton(arrow) {
+    const button = make('button');
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    button.type = 'button';
+    button.setAttribute('aria-label', arrow.label);
+    button.title = arrow.label;
+    svg.setAttribute('class', 'ol-icon');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    path.setAttribute('d', arrow.path);
+    svg.appendChild(path);
+    button.appendChild(svg);
+    return button;
+  }
+
   function same(a, b) {
     return a.length === b.length && a.every(function (value, index) {
       return value === b[index];
@@ -67,81 +84,24 @@
     );
   }
 
-  // 「保存して…／捨てて…／続ける」の3択。actions.save は保存できたとき true を返す関数、actions.discard は捨てる関数。
-  // 選択画面の Esc は「続ける」。'saved'・'discarded'・'stay' を返す
-  function askLeave(labels, actions) {
-    injectStyle();
-    const text = labels || {};
-
-    return new Promise(function (resolve) {
-      const dialog = make('dialog', null, 'ol-ask');
-      dialog.appendChild(make('h2', '保存していないものがあります'));
-      const choices = make('div', null, 'ol-choices');
-      const saveChoice = make('button', text.save || '保存して閉じる', 'ol-primary');
-      const discardChoice = make('button', text.discard || '捨てて閉じる');
-      const stayChoice = make('button', text.stay || '続ける');
-      saveChoice.type = discardChoice.type = stayChoice.type = 'button';
-      let answer = 'stay';
-
-      saveChoice.addEventListener('click', async function () {
-        saveChoice.disabled = true;
-        answer = (await actions.save()) ? 'saved' : 'stay';
-        dialog.close();
-      });
-
-      discardChoice.addEventListener('click', function () {
-        actions.discard();
-        answer = 'discarded';
-        dialog.close();
-      });
-
-      stayChoice.addEventListener('click', function () {
-        dialog.close();
-      });
-
-      dialog.addEventListener('close', function () {
-        dialog.remove();
-        resolve(answer);
-      });
-
-      choices.append(saveChoice, discardChoice, stayChoice);
-      dialog.appendChild(choices);
-      document.body.appendChild(dialog);
-      dialog.showModal();
-      stayChoice.focus();
-    });
-  }
-
   function create(options) {
     injectStyle();
 
-    let items = [];                 // 保存済みの並び [{id, group, time, ...}]
-    let draft = null;               // 下書きの ID の並び（変更がなければ null）
+    let items = [];                 // 見えている並び [{id, group, time, ...}]
     let selectedId = '';
-    let busy = false;
     let dragging = null;
     let pendingItems = null;
 
     const list = make('ol', null, 'ol-list');
-    const actions = make('div', null, 'ol-actions');
-    const saveButton = make('button', '保存', 'ol-save');
-    const discardButton = make('button', '変更を戻す');
     const live = make('div', null, 'ol-live');
     live.setAttribute('aria-live', 'polite');
-    saveButton.type = 'button';
-    discardButton.type = 'button';
-    actions.append(saveButton, discardButton);
     const root = make('div', null, 'ol-root');
-    root.append(list, actions, live);
+    root.append(list, live);
 
     function baseIds() {
       return items.map(function (item) {
         return item.id;
       });
-    }
-
-    function currentIds() {
-      return draft || baseIds();
     }
 
     function itemOf(id) {
@@ -151,19 +111,11 @@
     }
 
     function canEdit() {
-      return !busy && (!options.canEdit || options.canEdit());
-    }
-
-    function isDirty() {
-      return !!draft;
-    }
-
-    function setDraft(ids) {
-      draft = same(ids, baseIds()) ? null : ids;
+      return !options.canEdit || options.canEdit();
     }
 
     function render() {
-      const ids = currentIds();
+      const ids = baseIds();
       const editable = canEdit();
       list.replaceChildren();
 
@@ -173,10 +125,6 @@
 
       ids.forEach(function (id, index) {
         const item = itemOf(id);
-
-        if (!item) {
-          return;
-        }
 
         const row = make(
           'li',
@@ -199,10 +147,8 @@
         body.appendChild(options.renderRow(item, { index: index, rank: index + 1 }));
 
         const move = make('div', null, 'ol-move');
-        const up = make('button', '上へ');
-        const down = make('button', '下へ');
-        up.type = 'button';
-        down.type = 'button';
+        const up = arrowButton(ARROW_UP);
+        const down = arrowButton(ARROW_DOWN);
         up.disabled = !editable || !!item.fixed || neighbor(ids, index, -1) < 0;
         down.disabled = !editable || !!item.fixed || neighbor(ids, index, 1) < 0;
         up.addEventListener('click', function () {
@@ -230,9 +176,6 @@
 
         list.appendChild(row);
       });
-
-      saveButton.disabled = !isDirty() || !canEdit();
-      discardButton.disabled = !isDirty() || busy;
     }
 
     // 同じ group の隣の位置（なければ -1）
@@ -260,12 +203,31 @@
       live.textContent = text;
     }
 
+    // 新しい並び ids を見えている並びにして、すぐ onOrder へ渡す（保存は呼び出し側が待ち行列へ入れる）
+    function applyOrder(ids, before) {
+      const next = ids.map(itemOf).filter(Boolean);
+
+      items.forEach(function (item) {
+        if (next.indexOf(item) < 0) {
+          next.push(item);
+        }
+      });
+
+      items = next;
+      render();
+
+      if (options.onOrder) {
+        options.onOrder(ids.slice(), before.slice());
+      }
+    }
+
     function moveBy(id, step) {
       if (!canEdit()) {
         return false;
       }
 
-      const ids = currentIds().slice();
+      const before = baseIds();
+      const ids = before.slice();
       const from = ids.indexOf(id);
       const to = from < 0 ? -1 : neighbor(ids, from, step);
 
@@ -277,8 +239,7 @@
       ids[to] = ids[from];
       ids[from] = swap;
       selectedId = id;
-      setDraft(ids);
-      render();
+      applyOrder(ids, before);
       announce((ids.indexOf(id) + 1) + '番目へ動かしました');
 
       const row = Array.from(list.children).find(function (node) {
@@ -293,7 +254,7 @@
     }
 
     function select(step) {
-      const ids = currentIds();
+      const ids = baseIds();
 
       if (!ids.length) {
         return false;
@@ -337,7 +298,7 @@
       dragging = {
         id: id,
         row: row,
-        before: currentIds().slice(),
+        before: baseIds(),
         group: row.dataset.group,
         pointerId: event.pointerId
       };
@@ -405,11 +366,16 @@
         })
         .filter(Boolean);
 
+      const before = dragging.before;
       endDrag();
       dragging = null;
-      setDraft(ids);
       flushPending();
-      render();
+
+      if (same(ids, before)) {
+        render();
+      } else {
+        applyOrder(ids, before);
+      }
 
       if (options.onDragEnd) {
         options.onDragEnd();
@@ -431,32 +397,7 @@
       }
     }
 
-    /* ---------- 保存・戻す・入れ替え ---------- */
-
-    async function save() {
-      if (!draft || !canEdit()) {
-        return false;
-      }
-
-      busy = true;
-      render();
-
-      try {
-        await options.onSave(draft.slice());
-        draft = null;
-        return true;
-      } catch (error) {
-        return false;
-      } finally {
-        busy = false;
-        render();
-      }
-    }
-
-    function discard() {
-      draft = null;
-      render();
-    }
+    /* ---------- 見えている並びの受け取り ---------- */
 
     function flushPending() {
       if (pendingItems) {
@@ -469,21 +410,6 @@
     function applyItems(next) {
       items = next;
 
-      if (draft) {
-        const known = new Set(baseIds());
-        const kept = draft.filter(function (id) {
-          return known.has(id);
-        });
-
-        baseIds().forEach(function (id) {
-          if (kept.indexOf(id) < 0) {
-            kept.push(id);
-          }
-        });
-
-        setDraft(kept);
-      }
-
       if (selectedId && !itemOf(selectedId)) {
         selectedId = '';
       }
@@ -491,7 +417,7 @@
       render();
     }
 
-    // 保存済みの並びを受け取る。ドラッグ中は終わってから反映する
+    // 見えている並びを受け取る。ドラッグ中は終わってから反映する
     function setItems(next) {
       if (dragging) {
         pendingItems = next;
@@ -499,18 +425,6 @@
       }
 
       applyItems(next);
-    }
-
-    // 下書きがあるとき「保存して…／捨てて…／続ける」を聞く。'saved'・'discarded'・'stay' を返す
-    function confirmLeave(labels) {
-      if (!isDirty()) {
-        return Promise.resolve('discarded');
-      }
-
-      return askLeave(labels, {
-        save: save,
-        discard: discard
-      });
     }
 
     // キー操作。使ったら true（preventDefault 済み）。入力欄・日本語変換中・Ctrl/Meta 付きでは使わない
@@ -560,12 +474,6 @@
         return select(-1);
       }
 
-      if (key === 'enter' && isDirty()) {
-        event.preventDefault();
-        save();
-        return true;
-      }
-
       return false;
     }
 
@@ -573,19 +481,12 @@
       host.replaceChildren(root);
     }
 
-    saveButton.addEventListener('click', save);
-    discardButton.addEventListener('click', discard);
-
     return {
       setItems: setItems,
-      isDirty: isDirty,
-      save: save,
-      discard: discard,
-      confirmLeave: confirmLeave,
       handleKey: handleKey,
       moveBy: moveBy,
       select: select,
-      currentIds: currentIds,
+      currentIds: baseIds,
       selectedId: function () {
         return selectedId;
       },
@@ -598,7 +499,6 @@
   }
 
   window.OrderList = {
-    create: create,
-    askLeave: askLeave
+    create: create
   };
 })();

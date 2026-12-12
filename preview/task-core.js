@@ -71,7 +71,8 @@
     'automatic',
     'runStart',
     'runStop',
-    'runProgress'
+    'runProgress',
+    'remove'
   ];
 
   const WISH_ACTIONS = [
@@ -319,7 +320,7 @@
       check: '動作確認',
       add: '追加',
       order: '順番',
-      planMove: '今日の順番への移動',
+      planMove: '今日のタスクへの移動',
       edit: '編集',
       done: '完了',
       undo: '取り消し',
@@ -330,6 +331,7 @@
       runStart: '実行中にする',
       runStop: '実行中の解除',
       runProgress: '進捗の保存',
+      remove: '追加の取り消し',
       wishList: 'したいこと更新',
       wishAdd: 'したいこと追加',
       wishEdit: 'したいこと編集',
@@ -955,7 +957,7 @@
       keys.push('day:' + payload.fromDate);
     }
 
-    // 実行中にするは、今日の順番の先頭へ入れる（今日と元の日の並びを変える）
+    // 実行中にするは、今日のタスクの先頭へ入れる（今日と元の日の並びを変える）
     if (payload.action === 'runStart' && snapshot) {
       keys.push('day:' + snapshot.today);
     }
@@ -2687,6 +2689,8 @@
     clientHint(forceFull) {
       return {
         protocol: SYNC_PROTOCOL,
+        // 確認用か本番か。保存先の1回だけの整理（整理.js）は本番からの要求でだけ動く
+        channel: SCOPE ? 'preview' : 'main',
         forceFull: !!forceFull,
         revision: this.state.snapshot
           ? this.state.snapshot.revision || ''
@@ -4000,156 +4004,227 @@
     }
 
     effectiveTasks() {
-      const snapshot = this.state.snapshot;
+      return effectiveView(this.state.snapshot, this.state.jobs).tasks;
+    }
 
-      let tasks = snapshot
-        ? clone(snapshot.tasks)
-        : [];
+    // 実行中の一覧（保存待ちの実行中にする・解除・進捗を当てたもの）。保存先が対応していなければ null
+    effectiveRunning() {
+      return effectiveView(this.state.snapshot, this.state.jobs).running;
+    }
+  }
 
-      const links = this.state.snapshot
-        ? this.state.snapshot.addLinks || {}
-        : {};
+  // 保存済みの一覧に、まだ送っていない操作を当てた見え方。tasks と running（実行中の一覧。保存先が未対応なら null）を返す
+  function effectiveView(snapshot, jobList) {
+    let tasks = snapshot
+      ? clone(snapshot.tasks)
+      : [];
 
-      this.state.jobs.slice().sort(function (a, b) {
-        return a.sequence - b.sequence;
-      }).forEach(function (job) {
-        const payload = job.payload;
+    let running = runningItems(snapshot)
+      ? clone(runningItems(snapshot))
+      : null;
 
-        const receiptOutcome = job.serverReceipt &&
-          job.serverReceipt.result &&
-          job.serverReceipt.result.latestOutcome;
+    // 保存先の一覧に進捗がまだ無いタスクを実行中にしたとき、同じ画面で先に書いた進捗を引き継ぐ
+    const knownProgress = {};
 
-        if (
-          receiptOutcome &&
-          ['superseded', 'baseline', 'completed', 'expired', 'merged']
-            .indexOf(receiptOutcome) >= 0
-        ) {
-          return;
-        }
+    (running || []).forEach(function (item) {
+      knownProgress[item.taskId] = item.progress || '';
+    });
 
-        if (payload.action === 'add') {
-          const link = links[job.id] || {};
-          const remoteId = job.remoteTaskId || link.taskId || '';
-          const confirmed =
-            job.remoteConfirmed === true ||
-            link.confirmed === true;
+    const links = snapshot
+      ? snapshot.addLinks || {}
+      : {};
 
-          const visible = remoteId && tasks.some(function (task) {
-            return task.taskId === remoteId;
-          });
+    jobList.slice().sort(function (a, b) {
+      return a.sequence - b.sequence;
+    }).forEach(function (job) {
+      const payload = job.payload;
 
-          if (!visible && !confirmed) {
-            tasks.push({
-              taskId: 'local:' + job.id,
-              title: payload.title,
-              due: payload.due || '',
-              date: payload.date || '',
-              hour: null,
-              order: null,
-              row: 1000000000 + job.sequence,
-              localOnly: true,
-              pendingText: job.state === 'blocked'
-                ? '確認が必要'
-                : job.state === 'sending'
-                  ? '保存結果を確認中'
-                  : '送信待ち'
-            });
-          }
-        }
+      const receiptOutcome = job.serverReceipt &&
+        job.serverReceipt.result &&
+        job.serverReceipt.result.latestOutcome;
 
-        if (payload.action === 'done') {
-          tasks = tasks.filter(function (task) {
-            return task.taskId !== payload.taskId;
-          });
-        }
+      if (
+        receiptOutcome &&
+        ['superseded', 'baseline', 'completed', 'expired', 'merged']
+          .indexOf(receiptOutcome) >= 0
+      ) {
+        return;
+      }
 
-        if (payload.action === 'edit') {
-          const task = tasks.find(function (entry) {
-            return entry.taskId === payload.taskId;
-          });
+      if (payload.action === 'add') {
+        const link = links[job.id] || {};
+        const remoteId = job.remoteTaskId || link.taskId || '';
+        const confirmed =
+          job.remoteConfirmed === true ||
+          link.confirmed === true;
 
-          if (task) {
-            editFieldsFor(payload).forEach(function (field) {
-              task[field] = payload[field];
-            });
+        const visible = remoteId && tasks.some(function (task) {
+          return task.taskId === remoteId;
+        });
 
-            task.blocked = task.blocked || job.state === 'blocked';
-          }
-        }
-
-        if (payload.action === 'planMove') {
-          const task = tasks.find(function (entry) {
-            return entry.taskId === payload.taskId;
-          });
-
-          if (task) {
-            const previousDate = task.date;
-            task.date = payload.date;
-            task.pendingPlanning = true;
-            task.blocked = task.blocked || job.state === 'blocked';
-            task.pendingText = job.state === 'blocked'
+        if (!visible && !confirmed) {
+          tasks.push({
+            taskId: 'local:' + job.id,
+            title: payload.title,
+            due: payload.due || '',
+            date: payload.date || '',
+            hour: null,
+            order: null,
+            row: 1000000000 + job.sequence,
+            localOnly: true,
+            pendingText: job.state === 'blocked'
               ? '確認が必要'
               : job.state === 'sending'
                 ? '保存結果を確認中'
-                : '送信待ち';
+                : '送信待ち'
+          });
+        }
+      }
 
-            if (previousDate && previousDate !== task.date) {
-              renumberDay(tasks, previousDate);
-            }
+      if (payload.action === 'done') {
+        tasks = tasks.filter(function (task) {
+          return task.taskId !== payload.taskId;
+        });
 
-            if (payload.date) {
-              (payload.ids || []).forEach(function (id, index) {
-                const actual = tasks.find(function (entry) {
-                  return entry.taskId === id;
-                });
+        if (running) {
+          running = running.filter(function (item) {
+            return item.taskId !== payload.taskId;
+          });
+        }
+      }
 
-                if (actual) {
-                  actual.order = index + 1;
-                }
+      if (payload.action === 'remove') {
+        tasks = tasks.filter(function (task) {
+          return task.taskId !== payload.taskId;
+        });
+
+        if (running) {
+          running = running.filter(function (item) {
+            return item.taskId !== payload.taskId;
+          });
+        }
+      }
+
+      if (payload.action === 'edit') {
+        const task = tasks.find(function (entry) {
+          return entry.taskId === payload.taskId;
+        });
+
+        if (task) {
+          editFieldsFor(payload).forEach(function (field) {
+            task[field] = payload[field];
+          });
+
+          task.blocked = task.blocked || job.state === 'blocked';
+        }
+      }
+
+      if (payload.action === 'planMove') {
+        const task = tasks.find(function (entry) {
+          return entry.taskId === payload.taskId;
+        });
+
+        if (task) {
+          const previousDate = task.date;
+          task.date = payload.date;
+          task.pendingPlanning = true;
+          task.blocked = task.blocked || job.state === 'blocked';
+          task.pendingText = job.state === 'blocked'
+            ? '確認が必要'
+            : job.state === 'sending'
+              ? '保存結果を確認中'
+              : '送信待ち';
+
+          if (previousDate && previousDate !== task.date) {
+            renumberDay(tasks, previousDate);
+          }
+
+          if (payload.date) {
+            (payload.ids || []).forEach(function (id, index) {
+              const actual = tasks.find(function (entry) {
+                return entry.taskId === id;
               });
-            }
-          }
-        }
 
-        if (payload.action === 'order') {
-          const ids = tasks.filter(function (task) {
-            return task.date === payload.date && !task.localOnly;
-          }).sort(compareTasks).map(function (task) {
-            return task.taskId;
-          });
-
-          dayReorder(ids, payload.ids || []).forEach(function (id, index) {
-            const task = tasks.find(function (entry) {
-              return entry.taskId === id;
+              if (actual) {
+                actual.order = index + 1;
+              }
             });
-
-            if (task) {
-              task.order = index + 1;
-            }
-          });
-        }
-
-        // 実行中にする：実行日を今日にして、今日の順番の先頭へ
-        if (payload.action === 'runStart' && snapshot) {
-          const task = tasks.find(function (entry) {
-            return entry.taskId === payload.taskId;
-          });
-
-          if (task && !task.localOnly) {
-            const previousDate = task.date;
-            task.date = snapshot.today;
-            task.order = -1;
-            renumberDay(tasks, snapshot.today);
-
-            if (previousDate && previousDate !== task.date) {
-              renumberDay(tasks, previousDate);
-            }
           }
         }
-      });
+      }
 
-      return tasks;
+      if (payload.action === 'order') {
+        const ids = tasks.filter(function (task) {
+          return task.date === payload.date && !task.localOnly;
+        }).sort(compareTasks).map(function (task) {
+          return task.taskId;
+        });
+
+        dayReorder(ids, payload.ids || []).forEach(function (id, index) {
+          const task = tasks.find(function (entry) {
+            return entry.taskId === id;
+          });
+
+          if (task) {
+            task.order = index + 1;
+          }
+        });
+      }
+
+      // 実行中にする：実行日を今日にして、今日のタスクの先頭へ
+      if (payload.action === 'runStart' && snapshot) {
+        const task = tasks.find(function (entry) {
+          return entry.taskId === payload.taskId;
+        });
+
+        if (task && !task.localOnly) {
+          const previousDate = task.date;
+          task.date = snapshot.today;
+          task.order = -1;
+          renumberDay(tasks, snapshot.today);
+
+          if (previousDate && previousDate !== task.date) {
+            renumberDay(tasks, previousDate);
+          }
+        }
+      }
+
+      // 実行中の一覧にも当てる（実行中にする・解除・進捗）。順位はあとでまとめて振り直す
+      if (running && payload.action === 'runStart') {
+        if (!findRunning(running, payload.taskId)) {
+          running.push({
+            taskId: payload.taskId,
+            progress: knownProgress[payload.taskId] || '',
+            rank: 0
+          });
+        }
+      }
+
+      if (running && payload.action === 'runStop') {
+        running = running.filter(function (item) {
+          return item.taskId !== payload.taskId;
+        });
+      }
+
+      if (payload.action === 'runProgress') {
+        knownProgress[payload.taskId] = String(payload.progress == null ? '' : payload.progress);
+
+        const item = running && findRunning(running, payload.taskId);
+
+        if (item) {
+          item.progress = knownProgress[payload.taskId];
+        }
+      }
+    });
+
+    if (running) {
+      running = rankRunning(running, tasks);
     }
+
+    return {
+      tasks: tasks,
+      running: running
+    };
   }
 
   // 件名・名前の入力の問題を、利用者向けの文で返す（問題がなければ空文字）。text は前後の空白を除いた値
@@ -4182,15 +4257,310 @@
       : null;
   }
 
-  // タスクの実行中の情報（実行中でなければ null）。rank は 1 が先頭
-  function runningInfo(snapshot, taskId) {
-    const items = runningItems(snapshot);
-
+  // 実行中の一覧 items の中から、タスクの実行中の情報を返す（実行中でなければ null）
+  function findRunning(items, taskId) {
     return items
       ? items.find(function (item) {
         return item.taskId === taskId;
       }) || null
       : null;
+  }
+
+  // 実行日が早い順（日付なしは最後）→今日のタスクの並び順で順位を振り直す（保存先の runRanked_ と同じ決め方）
+  function rankRunning(items, tasks) {
+    const byId = {};
+
+    tasks.forEach(function (task) {
+      byId[task.taskId] = task;
+    });
+
+    return items.filter(function (item) {
+      return !!byId[item.taskId];
+    }).sort(function (a, b) {
+      const first = byId[a.taskId].date || '9999-99-99';
+      const second = byId[b.taskId].date || '9999-99-99';
+
+      if (first !== second) {
+        return first < second ? -1 : 1;
+      }
+
+      return compareTasks(byId[a.taskId], byId[b.taskId]);
+    }).map(function (item, index) {
+      return Object.assign({}, item, {
+        rank: index + 1
+      });
+    });
+  }
+
+  /* ---------- 元に戻す（Ctrl+Z）。取り消しの積みと、逆の操作の組み立て ---------- */
+
+  const UNDO_LIMIT = 20;
+
+  // この画面を開いている間だけ持つ、元に戻す操作の積み（メモリのみ・最大 UNDO_LIMIT）
+  class UndoStack {
+    constructor(limit) {
+      this.limit = limit || UNDO_LIMIT;
+      this.items = [];
+    }
+
+    push(entry) {
+      this.items.push(entry);
+
+      while (this.items.length > this.limit) {
+        this.items.shift();
+      }
+
+      return entry;
+    }
+
+    peek() {
+      return this.items.length ? this.items[this.items.length - 1] : null;
+    }
+
+    pop() {
+      return this.items.pop() || null;
+    }
+
+    size() {
+      return this.items.length;
+    }
+  }
+
+  function idList(value) {
+    return Array.isArray(value) ? value.map(String) : [];
+  }
+
+  // 操作 op から、元に戻す操作の記録 { label, doneText, steps } を作る（画面に依らない決まりだけ）。
+  // steps は順に送る逆の操作。分からない操作は null
+  function undoEntryFor(op) {
+    if (!op || typeof op !== 'object') {
+      return null;
+    }
+
+    const taskId = String(op.taskId || '');
+
+    switch (op.type) {
+      case 'edit': {
+        const before = editValues(op.before || {});
+
+        return {
+          label: '編集',
+          doneText: '編集しました',
+          steps: [{
+            kind: 'edit',
+            taskId: taskId,
+            values: before
+          }]
+        };
+      }
+
+      case 'order':
+        return {
+          label: '並べ替え',
+          doneText: '並べ替えました',
+          steps: [{
+            kind: 'order',
+            date: String(op.date || ''),
+            ids: idList(op.before)
+          }]
+        };
+
+      case 'planMove':
+        return {
+          label: '日付の移動',
+          doneText: op.toDate ? '日付を移しました' : '日付を外しました',
+          steps: [planBackStep(taskId, op.fromDate, op.fromIds)]
+        };
+
+      case 'runStart':
+        return {
+          label: '実行中にする',
+          doneText: '実行中にしました',
+          steps: [
+            {
+              kind: 'runStop',
+              taskId: taskId
+            },
+            planBackStep(taskId, op.fromDate, op.fromIds)
+          ]
+        };
+
+      case 'runStop':
+        return {
+          label: '実行中の解除',
+          doneText: '実行中を解除しました',
+          steps: [{
+            kind: 'runStart',
+            taskId: taskId
+          }]
+        };
+
+      case 'runProgress':
+        return {
+          label: '進捗の保存',
+          doneText: '進捗を保存しました',
+          steps: [{
+            kind: 'runProgress',
+            taskId: taskId,
+            progress: String(op.before == null ? '' : op.before)
+          }]
+        };
+
+      case 'done':
+        return {
+          label: '完了',
+          doneText: '完了しました',
+          steps: [{
+            kind: 'undo',
+            taskId: taskId
+          }]
+        };
+
+      case 'add':
+        return {
+          label: '追加',
+          doneText: '追加しました',
+          steps: [{
+            kind: 'remove',
+            jobId: String(op.jobId || '')
+          }]
+        };
+
+      default:
+        return null;
+    }
+  }
+
+  // 元の日付と、その日の元の並び（日付未定は date が空・ids も空）へ戻す一手
+  function planBackStep(taskId, date, ids) {
+    const back = String(date || '');
+
+    return {
+      kind: 'planMove',
+      taskId: taskId,
+      date: back,
+      ids: back ? idList(ids) : []
+    };
+  }
+
+  // 元の並び previousIds を、いまの並び currentIds に合わせて整える：
+  // いまもある（または taskId の）ものだけを元の順に残し、元に無かったものは後ろへ足す
+  function restoreDayIds(previousIds, currentIds, taskId) {
+    const present = new Set(idList(currentIds));
+    present.add(String(taskId || ''));
+    const seen = new Set();
+
+    const kept = idList(previousIds).filter(function (id) {
+      if (!present.has(id) || seen.has(id)) {
+        return false;
+      }
+
+      seen.add(id);
+      return true;
+    });
+
+    idList(currentIds).forEach(function (id) {
+      if (!seen.has(id)) {
+        seen.add(id);
+        kept.push(id);
+      }
+    });
+
+    return kept;
+  }
+
+  // Ctrl+Z（Mac は Cmd+Z）が「直前の操作を戻す」の合図か。
+  // 入力欄の中・日本語変換中・Shift 付き（やり直し）・Alt 付きでは使わない（入力欄ではブラウザ標準の取り消しに任せる）
+  function undoKey(event) {
+    if (
+      !event ||
+      event.isComposing ||
+      event.keyCode === 229 ||
+      event.shiftKey ||
+      event.altKey ||
+      !(event.ctrlKey || event.metaKey)
+    ) {
+      return false;
+    }
+
+    const target = event.target;
+
+    if (target && target.nodeType === 1) {
+      if (
+        target.isContentEditable ||
+        /^(INPUT|TEXTAREA|SELECT)$/.test(String(target.tagName).toUpperCase())
+      ) {
+        return false;
+      }
+    }
+
+    return String(event.key || '').normalize('NFKC').toLowerCase() === 'z';
+  }
+
+  // 画面の下に出す知らせ（「〇〇しました」＋「元に戻す」）。画面ごとに1つ作って使い回す
+  function createToast() {
+    if (!document.getElementById('task-toast-style')) {
+      const style = document.createElement('style');
+      style.id = 'task-toast-style';
+      style.textContent = [
+        '.task-toast{position:fixed;left:50%;bottom:20px;z-index:2147483000;display:flex;align-items:center;gap:12px;max-width:min(92vw,520px);padding:8px 8px 8px 16px;border-radius:10px;color:#fff;background:#263445;box-shadow:0 6px 24px rgba(0,0,0,.28);font:inherit;font-size:15px;transform:translateX(-50%)}',
+        '.task-toast[hidden]{display:none}',
+        '.task-toast button{min-height:40px;padding:0 14px;border:1px solid rgba(255,255,255,.55);border-radius:8px;color:#fff;background:transparent;font:inherit;cursor:pointer}'
+      ].join('\n');
+      document.head.appendChild(style);
+    }
+
+    const root = document.createElement('div');
+    const text = document.createElement('span');
+    const action = document.createElement('button');
+    let timer = null;
+    let onAction = null;
+
+    root.className = 'task-toast';
+    root.hidden = true;
+    root.setAttribute('role', 'status');
+    root.setAttribute('aria-live', 'polite');
+    action.type = 'button';
+    root.append(text, action);
+    document.body.appendChild(root);
+
+    function hide() {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+
+      root.hidden = true;
+      onAction = null;
+    }
+
+    action.addEventListener('click', function () {
+      const run = onAction;
+      hide();
+
+      if (run) {
+        run();
+      }
+    });
+
+    return {
+      // options.action = { label, run }。ms 後に消える（既定 5 秒）
+      show: function (message, options) {
+        const opt = options || {};
+        hide();
+        text.textContent = message;
+        action.hidden = !opt.action;
+
+        if (opt.action) {
+          action.textContent = opt.action.label;
+          onAction = opt.action.run;
+        }
+
+        root.hidden = false;
+        timer = setTimeout(hide, opt.ms || 5000);
+      },
+      hide: hide
+    };
   }
 
   // 件名の入力欄で Enter を保存の合図として扱うか。
@@ -4214,7 +4584,8 @@
     { id: 'help', keys: ['?'], show: '?', text: 'このキー一覧を開く' },
     // 並べ替えの部品（order-list.js）が判定する。この表は画面のキー一覧のためだけに持つ
     { id: 'move', keys: [], show: 'Alt + ↑ / ↓', text: '並べ替えで、選んだタスクを上下へ動かす' },
-    { id: 'save', keys: [], show: 'Enter', text: '並べ替えを保存する' }
+    // Ctrl+Z の判定は undoKey。この表は画面のキー一覧のためだけに持つ
+    { id: 'undo', keys: [], show: 'Ctrl + Z', text: '直前の操作を戻す' }
   ];
 
   // キーの押下から操作名を返す（反応しないときは空文字）。
@@ -4282,7 +4653,15 @@
     outcomeLabel: outcomeLabel,
     progressProblem: progressProblem,
     runningItems: runningItems,
-    runningInfo: runningInfo,
+    findRunning: findRunning,
+    rankRunning: rankRunning,
+    effectiveView: effectiveView,
+    UNDO_LIMIT: UNDO_LIMIT,
+    UndoStack: UndoStack,
+    undoEntryFor: undoEntryFor,
+    restoreDayIds: restoreDayIds,
+    undoKey: undoKey,
+    createToast: createToast,
     titleProblem: titleProblem,
     titleEnterSaves: titleEnterSaves
   };

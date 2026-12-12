@@ -16,8 +16,8 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" sizes="180x180" href="./icon-check-180.png">
   <link id="tabler-style" rel="stylesheet" href="./tabler.css?v=1.0.0">
-  <link rel="stylesheet" href="./task-ui.css?v=4.18.0">
-  <link rel="stylesheet" href="./shared_side-panel.css?v=4.18.0">
+  <link rel="stylesheet" href="./task-ui.css?v=4.19.0">
+  <link rel="stylesheet" href="./shared_side-panel.css?v=4.19.0">
 </head>
 <body class="task-app">
   <svg
@@ -78,6 +78,16 @@
       <path d="M16 5l3 3"></path>
       <path d="M4 20h4L20 8a2.83 2.83 0 0 0-4-4L4 16v4"></path>
     </symbol>
+    <symbol id="icon-stop" viewBox="0 0 24 24">
+      <rect x="6" y="6" width="12" height="12" rx="2"></rect>
+    </symbol>
+    <symbol id="icon-chevron-left" viewBox="0 0 24 24">
+      <path d="M15 6l-6 6 6 6"></path>
+    </symbol>
+    <symbol id="icon-keyboard" viewBox="0 0 24 24">
+      <rect x="2" y="6" width="20" height="12" rx="2"></rect>
+      <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M18 14h.01M10 14h4"></path>
+    </symbol>
     <symbol id="icon-inbox" viewBox="0 0 24 24">
       <path d="M5 4h14l2 10v6H3v-6L5 4z"></path>
       <path d="M3 14h5l2 3h4l2-3h5"></path>
@@ -86,13 +96,15 @@
 
   <div class="app">
     <nav class="app-nav" aria-label="画面の切り替え">
-      <div class="nav-brand" aria-hidden="true">
-        <span class="brand-mark">
-          <svg class="ui-icon" viewBox="0 0 24 24" focusable="false">
-            <use href="#icon-check"></use>
-          </svg>
-        </span>
-        <span>タスク</span>
+      <div id="nav-top" class="nav-top">
+        <div class="nav-brand" aria-hidden="true">
+          <span class="brand-mark">
+            <svg class="ui-icon" viewBox="0 0 24 24" focusable="false">
+              <use href="#icon-check"></use>
+            </svg>
+          </span>
+          <span>タスク</span>
+        </div>
       </div>
 
       <div class="nav-items">
@@ -100,19 +112,13 @@
           <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <use href="#icon-plan"></use>
           </svg>
-          <span>今日の順番</span>
+          <span>今日のタスク</span>
         </button>
         <button type="button" data-page="tasks" class="nav-link">
           <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
             <use href="#icon-list"></use>
           </svg>
           <span>タスク一覧</span>
-        </button>
-        <button type="button" data-page="running" class="nav-link">
-          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <use href="#icon-play"></use>
-          </svg>
-          <span>実行中</span>
         </button>
         <button type="button" data-page="periodic" class="nav-link">
           <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -133,13 +139,29 @@
           <span>したいこと</span>
         </button>
       </div>
+
+      <div id="nav-foot" class="nav-foot">
+        <button id="settings" class="nav-link" type="button">
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <use href="#icon-settings"></use>
+          </svg>
+          <span>設定</span>
+        </button>
+
+        <button id="keys" class="nav-link keys-button" type="button" aria-haspopup="dialog">
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <use href="#icon-keyboard"></use>
+          </svg>
+          <span>キー操作</span>
+        </button>
+      </div>
     </nav>
 
     <main id="main">
       <header class="app-header">
         <div class="app-heading">
-          <h1>タスク</h1>
-          <span class="badge version">v4.18.0</span>
+          <h1 id="page-title">タスク</h1>
+          <span id="page-count" class="backlog-count" hidden></span>
         </div>
 
         <div class="header-actions">
@@ -156,17 +178,6 @@
             </svg>
             <span id="reload-spinner" class="button-spinner" aria-hidden="true" hidden></span>
             <span id="reload-label">更新</span>
-          </button>
-
-          <button id="settings" class="btn" type="button">
-            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <use href="#icon-settings"></use>
-            </svg>
-            <span>設定</span>
-          </button>
-
-          <button id="keys" class="btn keys-button" type="button" aria-haspopup="dialog">
-            <span>キー操作</span>
           </button>
         </div>
       </header>
@@ -201,14 +212,14 @@
     <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
       <use href="#icon-inbox"></use>
     </svg>
-    <span>実行日なしへ戻す</span>
+    <span>日付を外す</span>
   </div>
 
   <div id="drag-announcement" class="sr-only" aria-live="polite"></div>
 
   <dialog id="backlog-dialog" class="backlog-dialog" aria-labelledby="backlog-dialog-title">
     <div class="sheet-heading">
-      <h2 id="backlog-dialog-title">実行日なし</h2>
+      <h2 id="backlog-dialog-title">日付未定</h2>
       <button id="backlog-close" class="filter-close" type="button" aria-label="候補一覧を閉じる">
         <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
           <use href="#icon-close"></use>
@@ -300,15 +311,15 @@
     </div>
   </dialog>
 
-  <script src="./task-core.js?v=4.18.0"></script>
-  <script src="./order-list.js?v=4.18.0"></script>
+  <script src="./task-core.js?v=4.19.0"></script>
+  <script src="./order-list.js?v=4.19.0"></script>
   <script src="./wish-client.js?v=4.10"></script>
-  <script src="./shared_side-panel.js?v=4.18.0"></script>
+  <script src="./shared_side-panel.js?v=4.19.0"></script>
   <script>
     (function () {
       'use strict';
 
-      const VERSION = 'v4.18.0';
+      const VERSION = 'v4.19.0';
       const REQUIRED_CORE_BUILD = 'v4.12.1';
       const UI_KIT_VERSION = '1.0.0';
       const EDIT_PROTOCOL = 'task-edit-fields-v1';
@@ -320,7 +331,7 @@
           label: '全体',
           items: [
             ['all', 'すべて'],
-            ['noboth', '期限・実行日なし']
+            ['noboth', '期限・日付未定']
           ]
         },
         {
@@ -338,7 +349,7 @@
             ['week', '今週'],
             ['date', '日付を指定'],
             ['runoverdue', '昨日以前'],
-            ['nodate', '実行日なし']
+            ['nodate', '日付未定']
           ]
         }
       ];
@@ -435,40 +446,15 @@
       let renderDeferred = false;
       let scrollFrame = null;
       let planList = null;
-      let runList = null;
+      let runningCache;
 
       function anyOrderDragging() {
-        return !!(
-          (planList && planList.isDragging()) ||
-          (runList && runList.isDragging())
-        );
-      }
-
-      function anyOrderDirty() {
-        return !!(
-          (planList && planList.isDirty()) ||
-          (runList && runList.isDirty())
-        );
+        return !!(planList && planList.isDragging());
       }
 
       // いま画面に出ている並べ替え（なければ null）
       function activeOrderList() {
-        return page === 'plan' ? planList : page === 'running' ? runList : null;
-      }
-
-      // 並べ替えの下書きがあるとき、離れる前に「保存して移る／捨てて移る／続ける」を聞く。'stay' なら離れない
-      async function confirmOrderLeave() {
-        const list = activeOrderList();
-
-        if (!list || !list.isDirty()) {
-          return 'ok';
-        }
-
-        return list.confirmLeave({
-          save: '保存して移る',
-          discard: '捨てて移る',
-          stay: '続ける'
-        });
+        return page === 'plan' ? planList : null;
       }
 
       function readPoolPreferences() {
@@ -602,6 +588,20 @@
 
         control.type = 'button';
         control.addEventListener('click', handler);
+        return control;
+      }
+
+      // アイコンだけのボタン。名前は aria-label と title に持つ
+      function iconButton(name, label, handler, className) {
+        const control = button(
+          '',
+          handler,
+          'icon-btn' + (className ? ' ' + className : '')
+        );
+
+        control.appendChild(icon(name));
+        control.setAttribute('aria-label', label);
+        control.title = label;
         return control;
       }
 
@@ -791,6 +791,7 @@
       client = TaskCore.create({
         onChange: function (meta) {
           state = client.state;
+          runningCache = undefined;
 
           if (
             meta.kind === 'status' ||
@@ -822,6 +823,15 @@
           notify(text, true, detail);
         },
         onSaved: function (job, result) {
+          // 追加が保存先で確定したら、追加を取り消すための保存先のタスクIDを覚えておく
+          if (job.payload.action === 'add') {
+            const link = ((client.state.snapshot || {}).addLinks || {})[job.id];
+
+            if (link && typeof link.taskId === 'string' && link.taskId) {
+              addedTaskIds[job.id] = link.taskId;
+            }
+          }
+
           if (client.lastReadError) {
             return;
           }
@@ -847,7 +857,7 @@
             notify(
               job.payload.date
                 ? shortDate(job.payload.date) + 'の計画に反映しました'
-                : '実行日なしへ戻しました'
+                : '日付を外しました'
             );
           } else {
             notify('保存しました');
@@ -940,9 +950,6 @@
 
         $('reload').setAttribute('aria-busy', String(!!busy));
 
-        document.querySelectorAll('[data-act="done"]').forEach(function (control) {
-          control.disabled = control.dataset.locked === '1' || !!busy;
-        });
         $('reload-label').textContent = busy ? '更新中' : '更新';
         $('reload-icon').hidden = !!busy;
         $('reload-spinner').hidden = !busy;
@@ -1131,6 +1138,7 @@
       }
 
       function render() {
+        runningCache = undefined;
         const position = capturePosition();
         const oldAchieved = $('wish-achieved');
 
@@ -1161,10 +1169,13 @@
 
           if (active) {
             element.setAttribute('aria-current', 'page');
+            $('page-title').textContent = element.textContent.trim();
           } else {
             element.removeAttribute('aria-current');
           }
         });
+
+        $('page-count').hidden = true;
 
         const content = $('content');
         content.replaceChildren();
@@ -1190,7 +1201,7 @@
           content.appendChild(make(
             'p',
             client.configured()
-              ? refreshPromise ? '更新中…' : '一覧未取得'
+              ? refreshPromise ? '更新中…' : 'まだ読み込んでいません'
               : '接続先を設定してください'
           ));
           return;
@@ -1202,8 +1213,6 @@
 
         if (page === 'plan') {
           renderPlan(content);
-        } else if (page === 'running') {
-          renderRunning(content);
         } else if (page === 'tasks') {
           renderTasks(content);
         } else {
@@ -1216,18 +1225,14 @@
         applyKeySelection();
       }
 
+      // 完了：確認の窓は出さず、すぐ送る。「元に戻す」は画面下の知らせと Ctrl+Z
       function completeButton(task, finalProgress) {
-        const locked = runLocked(task.taskId);
-
         const control = button('', function () {
           if (
             task.localOnly ||
             task.blocked ||
-            locked ||
-            anyOrderDirty() ||
             anyOrderDragging() ||
-            Date.now() < suppressClickUntil ||
-            !confirm('「' + task.title + '」を完了にしますか。')
+            Date.now() < suppressClickUntil
           ) {
             return;
           }
@@ -1245,7 +1250,7 @@
             expectedTask: original.version
           };
 
-          // 実行中の画面で書いた最後の進捗を、完了といっしょに残す
+          // 実行中のタスクは、書きかけの進捗を完了といっしょに残す
           if (finalProgress) {
             const progress = finalProgress();
             const problem = TaskCore.progressProblem(progress);
@@ -1258,61 +1263,72 @@
             payload.progress = progress;
           }
 
-          client.enqueue(payload, '完了：' + task.title).catch(function (error) {
+          client.enqueue(payload, '完了：' + task.title).then(function () {
+            delete progressDrafts[task.taskId];
+
+            recordUndo({
+              type: 'done',
+              taskId: task.taskId
+            });
+          }).catch(function (error) {
             failed('保存できませんでした', error);
           });
         }, 'hit');
 
         control.dataset.act = 'done';
 
-        // 押せない理由（更新中以外）を覚えておき、更新が終わったら元に戻す
-        control.dataset.locked = (
+        control.disabled =
           !client.ready ||
           !!client.legacyCount ||
           !!task.localOnly ||
-          !!task.blocked ||
-          locked ||
-          anyOrderDirty()
-        ) ? '1' : '0';
+          !!task.blocked;
 
-        control.disabled = control.dataset.locked === '1' || !!refreshPromise;
-
-        control.setAttribute(
-          'aria-label',
-          task.title + (locked ? 'を完了（' + RUN_LOCK_LABEL + '）' : 'を完了')
-        );
+        control.setAttribute('aria-label', task.title + 'を完了');
         control.appendChild(make('span', null, 'circle'));
         return control;
       }
 
-      /* ---------- 実行中 ---------- */
+      /* ---------- 実行中（今日のタスクの行の中） ---------- */
 
-      const RUN_LOCK_LABEL = '1位の完了後';
       const progressDrafts = {};
       let progressFocus = null;
 
+      // 保存待ちの操作を当てた実行中の一覧（描画ごとに1回だけ作る）
+      function runningItems() {
+        if (runningCache === undefined) {
+          runningCache = client.effectiveRunning();
+        }
+
+        return runningCache;
+      }
+
       function runningSupported() {
-        return !!(state.snapshot && TaskCore.runningItems(state.snapshot));
+        return !!(state.snapshot && runningItems());
       }
 
       function runInfo(taskId) {
-        return TaskCore.runningInfo(state.snapshot, taskId);
+        return TaskCore.findRunning(runningItems(), taskId);
       }
 
-      // 実行中の2位以下か（進捗の記入と完了ができない）
-      function runLocked(taskId) {
-        const info = runInfo(taskId);
-        return !!info && info.rank > 1;
-      }
+      // その日の並び（保存待ちの追加分は除く）の ID
+      function dayIds(date) {
+        if (!date) {
+          return [];
+        }
 
-      function runPending() {
-        return state.jobs.some(function (job) {
-          return job.payload.action.indexOf('run') === 0;
+        return client.effectiveTasks().filter(function (task) {
+          return task.date === date && !task.localOnly;
+        }).sort(compareTasks).map(function (task) {
+          return task.taskId;
         });
       }
 
-      function runSend(payload, label) {
-        client.enqueue(payload, label).catch(function (error) {
+      function runSend(payload, label, op) {
+        client.enqueue(payload, label).then(function () {
+          if (op) {
+            recordUndo(op);
+          }
+        }).catch(function (error) {
           failed('保存できませんでした', error);
         });
       }
@@ -1321,7 +1337,7 @@
         const info = runInfo(task.taskId);
         const on = !!info;
 
-        const control = button(on ? '実行中を解除' : '実行中にする', function () {
+        const control = iconButton(on ? 'stop' : 'play', on ? '実行中を解除' : '実行中にする', function () {
           if (anyOrderDragging() || Date.now() < suppressClickUntil) {
             return;
           }
@@ -1329,7 +1345,17 @@
           runSend({
             action: on ? 'runStop' : 'runStart',
             taskId: task.taskId
-          }, (on ? '実行中の解除：' : '実行中：') + task.title);
+          }, (on ? '実行中の解除：' : '実行中：') + task.title, on
+            ? {
+              type: 'runStop',
+              taskId: task.taskId
+            }
+            : {
+              type: 'runStart',
+              taskId: task.taskId,
+              fromDate: task.date || '',
+              fromIds: dayIds(task.date)
+            });
         }, 'run-toggle' + (on ? ' is-running' : ''));
 
         control.dataset.act = 'run';
@@ -1340,14 +1366,95 @@
           !runningSupported() ||
           !dayOrderSupported() ||
           !!task.localOnly ||
-          !!task.blocked ||
-          runPending() ||
-          anyOrderDirty();
+          !!task.blocked;
 
         return control;
       }
 
-      /* ---------- 並べ替え（実行中・今日の順番で共有） ---------- */
+      // 実行中のタスクの行に出す「実行中」の札と進捗欄。実行中でなければ null。value() は書きかけの進捗
+      function runProgressBlock(task) {
+        const info = runInfo(task.taskId);
+
+        if (!info || task.localOnly) {
+          return null;
+        }
+
+        const online = client.ready && !client.legacyCount && navigator.onLine;
+        const box = make('div', null, 'run-block');
+        const area = make('textarea', null, 'form-control run-progress');
+        area.rows = 3;
+        area.placeholder = '進捗を書く';
+        area.setAttribute('aria-label', task.title + 'の進捗');
+
+        area.value = Object.prototype.hasOwnProperty.call(progressDrafts, task.taskId)
+          ? progressDrafts[task.taskId]
+          : info.progress || '';
+
+        const remember = function () {
+          progressDrafts[task.taskId] = area.value;
+
+          progressFocus = {
+            id: task.taskId,
+            start: area.selectionStart,
+            end: area.selectionEnd
+          };
+        };
+
+        area.addEventListener('input', remember);
+        area.addEventListener('keyup', remember);
+        area.addEventListener('focus', remember);
+
+        area.addEventListener('blur', function () {
+          if (area.isConnected && progressFocus && progressFocus.id === task.taskId) {
+            progressFocus = null;
+          }
+        });
+
+        const save = button('進捗を保存', function () {
+          const problem = TaskCore.progressProblem(area.value);
+
+          if (problem) {
+            notify(problem, true);
+            return;
+          }
+
+          const text = area.value;
+          delete progressDrafts[task.taskId];
+
+          runSend({
+            action: 'runProgress',
+            taskId: task.taskId,
+            progress: text
+          }, '進捗：' + task.title, {
+            type: 'runProgress',
+            taskId: task.taskId,
+            before: info.progress || ''
+          });
+        }, 'btn-primary');
+
+        save.disabled = !online;
+        box.append(make('span', '実行中', 'run-badge'), area, save);
+
+        if (progressFocus && progressFocus.id === task.taskId) {
+          const focus = progressFocus;
+
+          requestAnimationFrame(function () {
+            if (area.isConnected) {
+              area.focus();
+              area.setSelectionRange(focus.start, focus.end);
+            }
+          });
+        }
+
+        return {
+          node: box,
+          value: function () {
+            return area.value;
+          }
+        };
+      }
+
+      /* ---------- 並べ替え（今日のタスク） ---------- */
 
       function dayOrderSupported() {
         return client.latestSupported() &&
@@ -1358,12 +1465,11 @@
         return client.ready &&
           !client.legacyCount &&
           navigator.onLine &&
-          dayOrderSupported() &&
-          !runPending();
+          dayOrderSupported();
       }
 
-      // 日の順番を保存先へ送る（ids はその日の一部でもよい）
-      async function saveDayOrder(date, ids) {
+      // 日の順番を保存先へ送る（ids はその日の一部でもよい）。undoBefore があれば、元の並びを戻す操作として積む
+      async function saveDayOrder(date, ids, undoBefore) {
         const snapshot = clone(state.snapshot);
 
         const payload = {
@@ -1385,53 +1491,34 @@
           failed('順番を端末に保存できませんでした', error);
           throw error;
         }
-      }
 
-      function savePlanOrder(ids) {
-        return saveDayOrder(selectedDate, ids.filter(function (id) {
-          return id.indexOf('local:') !== 0;
-        }));
-      }
-
-      // 実行中タブは、実行日ごとに分けて送る（同じ実行日のタスクの間だけ動かせる）
-      async function saveRunOrder(ids) {
-        const byId = new Map(client.effectiveTasks().map(function (task) {
-          return [task.taskId, task];
-        }));
-
-        const groups = new Map();
-
-        ids.forEach(function (id) {
-          const task = byId.get(id);
-
-          if (task && task.date) {
-            groups.set(task.date, (groups.get(task.date) || []).concat([id]));
-          }
-        });
-
-        for (const entry of groups) {
-          if (entry[1].length > 1) {
-            await saveDayOrder(entry[0], entry[1]);
-          }
+        if (undoBefore) {
+          recordUndo({
+            type: 'order',
+            date: date,
+            before: undoBefore
+          });
         }
+      }
+
+      function withoutLocal(ids) {
+        return ids.filter(function (id) {
+          return id.indexOf('local:') !== 0;
+        });
       }
 
       function initOrderLists() {
         planList = OrderList.create({
           renderRow: planRowContent,
-          onSave: savePlanOrder,
+          onOrder: function (ids, before) {
+            saveDayOrder(selectedDate, withoutLocal(ids), withoutLocal(before)).catch(function () {
+              render();
+            });
+          },
           canEdit: function () {
             return orderEditable() && planningSupported();
           },
           empty: 'タスクなし',
-          onDragEnd: afterOrderDrag
-        });
-
-        runList = OrderList.create({
-          renderRow: runRowContent,
-          onSave: saveRunOrder,
-          canEdit: orderEditable,
-          empty: '実行中なし',
           onDragEnd: afterOrderDrag
         });
       }
@@ -1442,149 +1529,195 @@
         }
       }
 
-      function runRowContent(item) {
-        const task = item.task;
-        const dirty = runList.isDirty();
-        const online = client.ready && !client.legacyCount && navigator.onLine;
-        const card = make('div', null, 'run-row');
-        const main = make('div', null, 'card-main');
+      /* ---------- 元に戻す（Ctrl+Z・画面下の「元に戻す」） ---------- */
 
-        card.dataset.id = task.taskId;
-        card.dataset.local = task.localOnly ? 'true' : 'false';
-        main.appendChild(make('div', task.title, 'card-title'));
-        appendTaskDates(main, task, false);
+      const undoStack = new TaskCore.UndoStack();
+      const toast = TaskCore.createToast();
+      const addedTaskIds = {};
+      let undoBusy = false;
 
-        let area = null;
+      // 操作を1つ記録して、画面下に「〇〇しました［元に戻す］」を出す
+      function recordUndo(op) {
+        const entry = TaskCore.undoEntryFor(op);
 
-        if (item.top) {
-          area = make('textarea', null, 'form-control run-progress');
-          area.rows = 3;
-          area.placeholder = '進捗を書く';
-          area.setAttribute('aria-label', task.title + 'の進捗');
-
-          area.value = Object.prototype.hasOwnProperty.call(progressDrafts, task.taskId)
-            ? progressDrafts[task.taskId]
-            : item.progress;
-
-          const remember = function () {
-            progressDrafts[task.taskId] = area.value;
-
-            progressFocus = {
-              id: task.taskId,
-              start: area.selectionStart,
-              end: area.selectionEnd
-            };
-          };
-
-          area.addEventListener('input', remember);
-          area.addEventListener('keyup', remember);
-          area.addEventListener('focus', remember);
-
-          area.addEventListener('blur', function () {
-            if (area.isConnected && progressFocus && progressFocus.id === task.taskId) {
-              progressFocus = null;
-            }
-          });
-
-          main.appendChild(area);
-
-          if (progressFocus && progressFocus.id === task.taskId) {
-            const focus = progressFocus;
-
-            requestAnimationFrame(function () {
-              if (area.isConnected) {
-                area.focus();
-                area.setSelectionRange(focus.start, focus.end);
-              }
-            });
-          }
-        } else if (item.progress) {
-          main.appendChild(make('div', item.progress, 'run-progress-text'));
-        }
-
-        const actions = make('div', null, 'run-actions');
-
-        if (item.top) {
-          const save = button(dirty ? '保存後' : '進捗を保存', function () {
-            const problem = TaskCore.progressProblem(area.value);
-
-            if (problem) {
-              notify(problem, true);
-              return;
-            }
-
-            const text = area.value;
-            delete progressDrafts[task.taskId];
-
-            runSend({
-              action: 'runProgress',
-              taskId: task.taskId,
-              progress: text
-            }, '進捗：' + task.title);
-          }, 'btn-primary');
-
-          save.disabled = !online || runPending() || dirty;
-          actions.appendChild(save);
-        } else {
-          const wait = button(RUN_LOCK_LABEL, function () {}, 'run-wait');
-          wait.disabled = true;
-          actions.appendChild(wait);
-        }
-
-        actions.appendChild(runToggleButton(task));
-        main.appendChild(actions);
-
-        card.append(
-          item.top
-            ? completeButton(task, function () {
-              return area.value;
-            })
-            : make('span'),
-          main
-        );
-
-        return card;
-      }
-
-      function renderRunning(content) {
-        content.appendChild(make('h2', '実行中'));
-
-        if (!runningSupported() || !dayOrderSupported()) {
-          content.appendChild(make('p', '保存先の更新が必要です。', 'form-error'));
+        if (!entry) {
           return;
         }
 
-        if (runPending()) {
-          content.appendChild(make('p', '実行中の変更を反映しています…', 'status'));
-        }
+        undoStack.push(entry);
 
-        const byId = new Map(client.effectiveTasks().map(function (task) {
-          return [task.taskId, task];
-        }));
-
-        const items = TaskCore.runningItems(state.snapshot).filter(function (item) {
-          return byId.has(item.taskId);
-        }).map(function (item) {
-          const task = byId.get(item.taskId);
-
-          return {
-            id: item.taskId,
-            group: task.date || '',
-            fixed: !task.date,
-            task: task,
-            top: item.rank === 1,
-            progress: item.progress
-          };
+        toast.show(entry.doneText, {
+          action: {
+            label: '元に戻す',
+            run: undoLatest
+          }
         });
-
-        const host = make('div', null, 'run-board');
-        content.appendChild(host);
-        runList.mount(host);
-        runList.setItems(items);
       }
 
-      function editButton(task, className) {
-        const control = button('編集', function () {
+      // 保存が終わるのを待てば戻せる場合のエラー（積みに残す）
+      function waitError(text) {
+        const error = new Error(text);
+        error.keep = true;
+        return error;
+      }
+
+      function titleOf(taskId) {
+        const task = client.effectiveTasks().find(function (entry) {
+          return entry.taskId === taskId;
+        });
+
+        return task ? task.title : '';
+      }
+
+      async function undoStep(step) {
+        if (step.kind === 'edit') {
+          const base = editBase(step.taskId);
+
+          if (!base) {
+            throw waitError('編集を戻せませんでした');
+          }
+
+          await client.enqueue(
+            Object.assign({}, base.payload, step.values),
+            '編集を戻す：' + step.values.title,
+            base.context
+          );
+        } else if (step.kind === 'order') {
+          const current = dayIds(step.date);
+
+          const ids = TaskCore.restoreDayIds(step.ids, current, '').filter(function (id) {
+            return current.indexOf(id) >= 0;
+          });
+
+          if (ids.length) {
+            await saveDayOrder(step.date, ids);
+          }
+        } else if (step.kind === 'planMove') {
+          const task = client.effectiveTasks().find(function (entry) {
+            return entry.taskId === step.taskId;
+          });
+
+          if (!task || task.localOnly || !planningSupported() || !state.snapshot) {
+            throw waitError('日付を戻せませんでした');
+          }
+
+          let ids = [];
+
+          if (step.date) {
+            ids = TaskCore.restoreDayIds(
+              step.ids,
+              dayIds(step.date).filter(function (id) {
+                return id !== task.taskId;
+              }),
+              task.taskId
+            );
+
+            if (ids.indexOf(task.taskId) < 0) {
+              ids.push(task.taskId);
+            }
+          }
+
+          const snapshot = clone(state.snapshot);
+          const payload = planMovePayload(task, snapshot, step.date, ids);
+
+          await client.enqueue(
+            payload,
+            '日付を戻す：' + task.title,
+            client.context(payload, snapshot)
+          );
+        } else if (step.kind === 'runStart' || step.kind === 'runStop') {
+          await client.enqueue({
+            action: step.kind,
+            taskId: step.taskId
+          }, (step.kind === 'runStop' ? '実行中の解除：' : '実行中：') + titleOf(step.taskId));
+        } else if (step.kind === 'runProgress') {
+          await client.enqueue({
+            action: 'runProgress',
+            taskId: step.taskId,
+            progress: step.progress
+          }, '進捗を戻す：' + titleOf(step.taskId));
+        } else if (step.kind === 'undo') {
+          if (state.jobs.some(function (job) {
+            return job.payload.action === 'done' || job.payload.action === 'undo';
+          })) {
+            throw waitError('保存が終わってから戻せます');
+          }
+
+          const last = state.snapshot && state.snapshot.undo;
+
+          if (
+            !last ||
+            !last.count ||
+            !Array.isArray(last.targets) ||
+            last.targets.indexOf(step.taskId) < 0
+          ) {
+            throw new Error('完了を戻せませんでした。完了済みの一覧を更新してから確認してください。');
+          }
+
+          await client.enqueue({
+            action: 'undo',
+            expectedUndo: last.version,
+            undoTargets: [step.taskId]
+          }, '完了を戻す');
+        } else if (step.kind === 'remove') {
+          const taskId = addedTaskIds[step.jobId];
+          const task = taskId ? taskById(state.snapshot, taskId) : null;
+
+          // 追加がまだ送信中・確認中のあいだは、保存先のタスクが決まっていない
+          if (
+            state.jobs.some(function (job) {
+              return job.id === step.jobId;
+            }) ||
+            !task
+          ) {
+            throw waitError('保存が終わってから戻せます');
+          }
+
+          const payload = {
+            action: 'remove',
+            taskId: task.taskId,
+            expectedTask: task.version
+          };
+
+          await client.enqueue(
+            payload,
+            TaskCore.actionLabel('remove') + '：' + task.title,
+            client.context(payload)
+          );
+        }
+      }
+
+      // 直前の操作を1つ戻す。積みが空なら何もしない
+      async function undoLatest() {
+        if (undoBusy || !undoStack.size()) {
+          return;
+        }
+
+        const entry = undoStack.pop();
+        undoBusy = true;
+        toast.hide();
+
+        try {
+          for (const step of entry.steps) {
+            await undoStep(step);
+          }
+
+          toast.show('戻しました：' + entry.label, {
+            ms: 3500
+          });
+        } catch (error) {
+          if (error && error.keep) {
+            undoStack.push(entry);
+          }
+
+          notify(String(error.message || error), true);
+        } finally {
+          undoBusy = false;
+        }
+      }
+
+      function editButton(task) {
+        const control = iconButton('edit', '編集', function () {
           if (
             task.localOnly ||
             task.blocked ||
@@ -1603,7 +1736,7 @@
           } else {
             openTaskEditor(task.taskId);
           }
-        }, className || '');
+        });
 
         control.dataset.act = 'edit';
         control.disabled =
@@ -1702,7 +1835,7 @@
         });
       }
 
-      // 今日の順番の1行の中身（並べ替えの部品が、持ち手・番号・上へ／下へを付ける）
+      // 今日のタスクの1行の中身（並べ替えの部品が、持ち手・番号・上へ／下へを付ける）
       function planRowContent(item) {
         const task = item.task;
 
@@ -1729,7 +1862,13 @@
           ));
         }
 
-        const back = button('実行日なしへ戻す', function () {
+        const run = runProgressBlock(task);
+
+        if (run) {
+          text.appendChild(run.node);
+        }
+
+        const back = iconButton('close', '日付を外す', function () {
           returnToPool(task);
         }, 'plan-back');
 
@@ -1737,16 +1876,15 @@
           !planningSupported() ||
           !!task.localOnly ||
           !!task.blocked ||
-          anyOrderDirty() ||
           !client.ready ||
           !!client.legacyCount ||
           !navigator.onLine;
 
         row.append(
-          completeButton(task),
+          completeButton(task, run ? run.value : null),
           text,
           runToggleButton(task),
-          editButton(task, 'plan-edit'),
+          editButton(task),
           back
         );
 
@@ -1761,9 +1899,18 @@
         const snapshot = clone(state.snapshot);
 
         try {
+          const fromIds = dayIds(task.date);
           const payload = planMovePayload(task, snapshot, '', []);
           const context = client.context(payload, snapshot);
-          await client.enqueue(payload, '実行日なしへ戻す：' + task.title, context);
+          await client.enqueue(payload, '日付を外す：' + task.title, context);
+
+          recordUndo({
+            type: 'planMove',
+            taskId: task.taskId,
+            fromDate: task.date || '',
+            fromIds: fromIds,
+            toDate: ''
+          });
         } catch (error) {
           failed('移動を端末に保存できませんでした', error);
         }
@@ -1776,7 +1923,7 @@
         if (!tasks.length) {
           container.appendChild(make(
             'p',
-            '実行日なしのタスクはありません',
+            '日付未定のタスクはありません',
             'empty-backlog'
           ));
           return;
@@ -1808,6 +1955,12 @@
             ));
           }
 
+          const run = runProgressBlock(task);
+
+          if (run) {
+            main.appendChild(run.node);
+          }
+
           head.appendChild(main);
 
           const actions = make('div', null, 'backlog-actions');
@@ -1827,13 +1980,12 @@
 
           assign.disabled =
             !planningSupported() ||
-            anyOrderDirty() ||
             task.localOnly ||
             task.blocked ||
             backlogAdding;
 
           actions.append(
-            completeButton(task),
+            completeButton(task, run ? run.value : null),
             runToggleButton(task),
             editButton(task),
             assign
@@ -1846,14 +1998,8 @@
         container.appendChild(cards);
       }
 
-      // 日付を替える前に、並べ替えの下書きがあれば聞く
-      async function changeDate(next) {
+      function changeDate(next) {
         if (anyOrderDragging() || !next || next === selectedDate) {
-          render();
-          return;
-        }
-
-        if ((await confirmOrderLeave()) === 'stay') {
           render();
           return;
         }
@@ -1873,14 +2019,12 @@
         main.id = 'plan-main';
 
         const heading = make('div', null, 'plan-heading');
-        heading.appendChild(make('h2', '今日の順番'));
-
         const poolCount = undatedTasks().length;
         const poolButton = button('', openBacklog, 'pool-open');
 
         poolButton.append(
           icon('inbox'),
-          make('span', '実行日なし ' + poolCount + '件')
+          make('span', '日付未定 ' + poolCount + '件')
         );
 
         heading.appendChild(poolButton);
@@ -1896,17 +2040,21 @@
           changeDate(date.value);
         });
 
+        const todayButton = button('今日', function () {
+          changeDate(japanDate());
+        });
+
+        todayButton.disabled = selectedDate === japanDate();
+
         tools.append(
-          button('前日', function () {
+          iconButton('chevron-left', '前日', function () {
             changeDate(dateShift(selectedDate, -1));
           }),
           date,
-          button('今日', function () {
-            changeDate(japanDate());
-          }),
-          button('翌日', function () {
+          iconButton('chevron-right', '翌日', function () {
             changeDate(dateShift(selectedDate, 1));
-          })
+          }),
+          todayButton
         );
 
         main.appendChild(tools);
@@ -1958,7 +2106,7 @@
         if (backlogCollapsed) {
           toggle.setAttribute(
             'aria-label',
-            '実行日なし ' + poolCount + '件を展開'
+            '日付未定 ' + poolCount + '件を展開'
           );
 
           toggle.append(
@@ -1968,13 +2116,13 @@
 
           pool.append(toggle, list);
         } else {
-          toggle.setAttribute('aria-label', '実行日なしを折りたたむ');
+          toggle.setAttribute('aria-label', '日付未定を折りたたむ');
           toggle.appendChild(icon('chevron-right'));
 
           const poolHeading = make('div', null, 'backlog-heading');
 
           poolHeading.append(
-            make('h3', '実行日なし'),
+            make('h3', '日付未定'),
             make('span', String(poolCount), 'backlog-count'),
             toggle
           );
@@ -2150,13 +2298,21 @@
         try {
           await client.enqueue(
             payload,
-            '今日の順番へ：' + task.title + ' ／ ' + date,
+            '今日のタスクへ：' + task.title + ' ／ ' + date,
             captured
           );
 
           if ($('backlog-dialog').open) {
             $('backlog-dialog').close();
           }
+
+          recordUndo({
+            type: 'planMove',
+            taskId: task.taskId,
+            fromDate: '',
+            fromIds: [],
+            toDate: date
+          });
 
           selectedDate = date;
           highlightTask(id, true);
@@ -2360,6 +2516,12 @@
             date: date
           }), '実行日：' + base.captured.title + ' ／ ' + date, base.context);
 
+          recordUndo({
+            type: 'edit',
+            taskId: current.id,
+            before: TaskCore.editValues(base.captured)
+          });
+
           $('drag-announcement').textContent = '実行日を端末に保存しました。';
           notify('端末に保存しました');
         } catch (error) {
@@ -2421,7 +2583,7 @@
       /* ---------- 画面内のキー操作 ---------- */
 
       function keyRows() {
-        if (page === 'plan' || page === 'running') {
+        if (page === 'plan') {
           return [];
         }
 
@@ -2533,6 +2695,23 @@
         }
       }
 
+      // Ctrl+Z（Cmd+Z）で直前の操作を戻す。入力欄の中・日本語変換中では使わない（ブラウザ標準の取り消しに任せる）
+      document.addEventListener('keydown', function (event) {
+        if (
+          !TaskCore.undoKey(event) ||
+          event.defaultPrevented ||
+          anyOrderDragging() ||
+          calDrag ||
+          anyDialogOpen() ||
+          !undoStack.size()
+        ) {
+          return;
+        }
+
+        event.preventDefault();
+        undoLatest();
+      });
+
       $('keys').addEventListener('click', openKeys);
 
       $('keys-close').addEventListener('click', function () {
@@ -2549,8 +2728,8 @@
           hasdue: '期限あり',
           overdue: '期限切れ',
           nodue: '期限なし',
-          nodate: '実行日なし',
-          noboth: '期限・実行日なし'
+          nodate: '日付未定',
+          noboth: '期限・日付未定'
         };
 
         if (taskFilter === 'date') {
@@ -2819,11 +2998,17 @@
             ));
           }
 
+          const run = runProgressBlock(task);
+
+          if (run) {
+            main.appendChild(run.node);
+          }
+
           card.dataset.id = task.taskId;
           card.dataset.local = task.localOnly ? 'true' : 'false';
 
           card.append(
-            completeButton(task),
+            completeButton(task, run ? run.value : null),
             main,
             runToggleButton(task),
             editButton(task)
@@ -2835,8 +3020,6 @@
       }
 
       function renderTasks(content) {
-        content.appendChild(make('h2', 'タスク一覧'));
-
         const switcher = make('div', null, 'view-switch');
         switcher.setAttribute('role', 'group');
         switcher.setAttribute('aria-label', '一覧の表示方法');
@@ -2929,6 +3112,12 @@
             return a.date.localeCompare(b.date) || compareTasks(a, b);
           });
         }
+
+        // 見出しの横に、絞り込み後の件数を出す
+        const count = $('page-count');
+        count.textContent = String(tasks.length);
+        count.setAttribute('aria-label', tasks.length + '件');
+        count.hidden = false;
 
         renderTaskCards(content, tasks);
       }
@@ -3041,7 +3230,7 @@
         calendar.appendChild(grid);
 
         const undated = button(
-          '実行日なし ' + undatedCount + '件',
+          '日付未定 ' + undatedCount + '件',
           function () {
             calendarUndated = true;
             render();
@@ -3061,7 +3250,7 @@
 
         details.appendChild(make(
           'h3',
-          calendarUndated ? '実行日なし' : dateLabel(calendarDate)
+          calendarUndated ? '日付未定' : dateLabel(calendarDate)
         ));
 
         const shown = tasks.filter(function (task) {
@@ -3148,15 +3337,20 @@
               throw new Error(problem);
             }
 
-            await client.enqueue({
+            const jobId = await client.enqueue({
               action: 'add',
               title: title,
               due: due,
               date: date
             }, '追加：' + title +
-              ' ／ ' + (date ? '実行日：' + date : '実行日なし') +
+              ' ／ ' + (date ? '実行日：' + date : '日付未定') +
               (due ? ' ／ 期限：' + due : '')
             );
+
+            recordUndo({
+              type: 'add',
+              jobId: jobId
+            });
 
             notify('端末に保存しました');
           },
@@ -3252,6 +3446,12 @@
             due: due,
             date: date
           }), '編集：' + title, context);
+
+          recordUndo({
+            type: 'edit',
+            taskId: id,
+            before: TaskCore.editValues(captured)
+          });
 
           notify('端末に保存しました');
         });
@@ -3389,8 +3589,6 @@
       }
 
       function renderWishes(content) {
-        content.appendChild(make('h2', 'したいこと'));
-
         if (wishLoading || !wishes.ready) {
           const loading = make('p', '更新中…', 'loading');
           loading.setAttribute('role', 'status');
@@ -3687,7 +3885,6 @@
       function renderPeriodic(content) {
         const periodic = state.snapshot.periodic;
         const supported = periodicSupported();
-        content.appendChild(make('h2', '定期タスク'));
 
         if (!supported) {
           content.appendChild(make(
@@ -3765,7 +3962,7 @@
             }
 
             if (!confirm(
-              '「' + item.name + '」を今日の時間未定に追加しますか。\n' +
+              '「' + item.name + '」を今日のタスクに追加しますか。\n' +
               '期限：' + dueRuleLabel(item.dueRule)
             )) {
               return;
@@ -3834,7 +4031,7 @@
           }
 
           if (!confirm(
-            preview.items.length + '件を今日の時間未定に追加しますか。' +
+            preview.items.length + '件を今日のタスクに追加しますか。' +
             (errors.length
               ? '\n\n追加されない設定：\n' + errors.join('\n')
               : '')
@@ -4220,17 +4417,7 @@
       }
 
       function renderHistory(content) {
-        content.appendChild(make('h2', '完了済み'));
-
         const tools = make('div', null, 'toolbar');
-        const undo = button('直前の完了を戻す', undoDone);
-
-        const count = state.snapshot && state.snapshot.undo
-          ? state.snapshot.undo.count
-          : 0;
-
-        undo.disabled = !navigator.onLine || !count;
-
         const reload = button(
           historyLoading ? '更新中' : '更新',
           function () {
@@ -4243,7 +4430,7 @@
           !client.ready ||
           historyLoading;
 
-        tools.append(undo, reload);
+        tools.append(reload);
         content.appendChild(tools);
 
         if (historyLoading) {
@@ -4335,56 +4522,6 @@
         }
       }
 
-      async function undoDone() {
-        if (!onlineRequired()) {
-          return;
-        }
-
-        if (state.jobs.some(function (job) {
-          return job.payload.action === 'done' ||
-            job.payload.action === 'undo';
-        })) {
-          notify('直前の完了を確認中です。保存結果が分かってから戻せます');
-          return;
-        }
-
-        const undo = state.snapshot && state.snapshot.undo;
-
-        if (!undo || !undo.count) {
-          notify('戻せる完了はありません');
-          return;
-        }
-
-        if (
-          !Array.isArray(undo.targets) ||
-          !undo.targets.every(function (id) {
-            return typeof id === 'string' && !!id;
-          })
-        ) {
-          notify(
-            '保存先を更新し、「設定」の「動作確認」を実行してください',
-            true
-          );
-          return;
-        }
-
-        if (!confirm(
-          undo.count + '件を戻しますか。\n\n' + undo.titles.join('\n')
-        )) {
-          return;
-        }
-
-        try {
-          await client.enqueue({
-            action: 'undo',
-            expectedUndo: undo.version,
-            undoTargets: undo.targets.slice()
-          }, '直前の完了を戻す');
-        } catch (error) {
-          failed('保存できませんでした', error);
-        }
-      }
-
       /* ---------- 設定・点検 ---------- */
 
       function seconds(value) {
@@ -4448,7 +4585,7 @@
             client.latestSupported() ? '対応' : '保存先の更新が必要'
           ],
           [
-            '計画と実行日なしの移動',
+            '計画と日付未定の移動',
             planningSupported() ? '対応' : '保存先の更新が必要'
           ],
           ['操作時刻の補正', client.clockStatusLabel()],
@@ -4819,12 +4956,8 @@
 
       document.querySelectorAll('nav [data-page]')
         .forEach(function (control) {
-          control.addEventListener('click', async function () {
+          control.addEventListener('click', function () {
             if (anyOrderDragging()) {
-              return;
-            }
-
-            if (control.dataset.page !== page && (await confirmOrderLeave()) === 'stay') {
               return;
             }
 
@@ -4911,7 +5044,7 @@
 
       // 送信待ち・送信中・確認が必要な保存が残っているときだけ、閉じる前に警告する
       window.addEventListener('beforeunload', function (event) {
-        if (allPendingCount() > 0 || anyOrderDirty()) {
+        if (allPendingCount() > 0) {
           event.preventDefault();
           event.returnValue = '';
         }
@@ -4962,12 +5095,34 @@
         }
       }, 60000);
 
+      // 設定・キー操作は、PC幅では左のバーの下、スマホ幅（下部メニュー）では上部の操作欄に置く（同じボタンを動かす）
+      const phoneWidth = window.matchMedia('(max-width: 700px)');
+
+      function placeUtilityButtons() {
+        const phone = phoneWidth.matches;
+
+        ['settings', 'keys'].forEach(function (id) {
+          const control = $(id);
+          control.classList.toggle('btn', phone);
+          control.classList.toggle('nav-link', !phone);
+          (phone ? document.querySelector('.header-actions') : $('nav-foot')).appendChild(control);
+        });
+      }
+
+      placeUtilityButtons();
+
+      if (phoneWidth.addEventListener) {
+        phoneWidth.addEventListener('change', placeUtilityButtons);
+      } else {
+        phoneWidth.addListener(placeUtilityButtons);
+      }
+
       if (window.SidePanel) {
         SidePanel.mount({
           id: 'nav',
           root: document.documentElement,
           panel: document.querySelector('.app-nav'),
-          host: document.querySelector('.app-nav'),
+          host: $('nav-top'),
           mode: 'rail',
           minWidth: 701,
           storageKey: TaskCore.SCOPE + 'task.panel.nav',
